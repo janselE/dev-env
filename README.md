@@ -5,7 +5,7 @@ A containerized development environment running Neovim, tmux, and common CLI too
 ## How it works
 
 `setup.sh` runs on the host and:
-1. Builds the Docker image (`dev:1.0.0`)
+1. Builds the Docker image (`dev:2.0.0`)
 2. Adds shell functions and aliases to `~/.bashrc` so that `vim` and `tmux` transparently proxy into the running container
 3. Sources `.custom_aliases` for short tmux aliases (`t`, `ta`, `tls`, `tn`)
 
@@ -18,7 +18,7 @@ Once the container is running, calling `vim` or `tmux` from the host automatical
 source ~/.bashrc
 ```
 
-Then start the container from any directory that has a `docker-compose.yml`:
+Then start the container (from any directory):
 
 ```bash
 devstart

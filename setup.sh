@@ -4,7 +4,8 @@
 
 # macOS has no native Docker engine: install Colima (+ docker CLI/compose)
 # via Homebrew and make sure the VM is running before anything uses docker.
-if [[ "$OSTYPE" == "darwin"* ]]; then
+# If a daemon is already reachable (e.g. Docker Desktop running), use that.
+if [[ "$OSTYPE" == "darwin"* ]] && ! docker info >/dev/null 2>&1; then
   if ! command -v brew >/dev/null 2>&1; then
     echo "Homebrew is required on macOS: https://brew.sh" >&2
     exit 1
@@ -13,8 +14,12 @@ if [[ "$OSTYPE" == "darwin"* ]]; then
     brew list --formula "$pkg" >/dev/null 2>&1 || brew install "$pkg"
   done
   if ! colima status >/dev/null 2>&1; then
-    colima start
+    # default 2 CPU / 2 GiB is too small to build neovim + tree-sitter-cli
+    colima start --cpu 4 --memory 8
   fi
+  # colima start switches the docker context, but make sure it is active
+  docker context use colima >/dev/null 2>&1 || true
+  docker info >/dev/null 2>&1 || { echo "docker daemon not reachable; aborting" >&2; exit 1; }
 fi
 
 # Build the docker image, matching the current user's UID/GID and the
@@ -49,7 +54,7 @@ BLOCK_START="# >>> docker dev-env aliases >>>"
 BLOCK_END="# <<< docker dev-env aliases <<<"
 
 # replace any existing block so re-running picks up changes to it
-if grep -q "$BLOCK_START" "$BASHRC"; then
+if command grep -q "$BLOCK_START" "$BASHRC"; then
   if [[ "$OSTYPE" == "darwin"* ]]; then
     sed -i '' "/^$BLOCK_START\$/,/^$BLOCK_END\$/d" "$BASHRC"
   else
@@ -85,9 +90,9 @@ devsessions() {
 }
 
 devstart() {
-  local compose_file="$(pwd)/docker-compose.yml"
+  local compose_file="$SCRIPT_DIR/docker-compose.yml"
   if [ ! -f "\$compose_file" ]; then
-    echo "Error: docker-compose.yml not found in current directory."
+    echo "Error: \$compose_file not found."
     return 1
   fi
   command -v xhost >/dev/null 2>&1 && xhost +local: >/dev/null
@@ -129,7 +134,7 @@ $BLOCK_END
 EOF
 
 ALIASES_LINE="source $SCRIPT_DIR/.custom_aliases"
-if ! grep -q "\.custom_aliases" "$BASHRC"; then
+if ! command grep -q "\.custom_aliases" "$BASHRC"; then
   echo "$ALIASES_LINE" >> "$BASHRC"
   echo "unalias vim 2>/dev/null" >> "$BASHRC"
 fi
